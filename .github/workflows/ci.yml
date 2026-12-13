@@ -7,10 +7,32 @@ concurrency:
 on:
   push:
     branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'Runner mode (auto: GitHub-hosted first, fallback to self-hosted)'
+        required: false
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - ubuntu-latest
+          - self-hosted
 
 jobs:
-  generate-docs:
+  select-runner:
+    name: Select Runner (GitHub-Hosted -> Self-Hosted Fallback)
+    if: ${{ inputs.runner == 'ubuntu-latest' || (vars.USE_SELF_HOSTED_RUNNER != 'true' && inputs.runner != 'self-hosted') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Confirm GitHub-hosted runner availability
+        run: echo "GitHub-hosted runner available."
+
+  generate-docs:
+    needs: [select-runner]
+    if: ${{ always() && !cancelled() }}
+    runs-on: ${{ fromJSON(needs.select-runner.result == 'success' && '["ubuntu-latest"]' || '["self-hosted", "linux"]') }}
     
     steps:
       - name: Checkout
